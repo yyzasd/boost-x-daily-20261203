@@ -1,0 +1,58 @@
+// Boost make.fun's newest posts on X — entry program (Node 22, standard library only).
+//
+// The entry is the posts themselves: four quotes of @makefunai pool posts, all from
+// @Yyzerag2qi, each carrying make.fun or @makefunai and play code
+// makefun-macaw-pelican-globe. The house reads POSTS.json from the repository
+// and the posts' reposts, quotes and likes from X; nothing this program writes
+// is scored. All it has to do is copy POSTS.json from the repository root to
+// /output/POSTS.json and exit 0, writing the same bytes on every run. The list
+// it copies names four posts (the most this entry hands in); the address
+// shape is checked here so a typo fails loudly instead of reaching the gate.
+//
+// Local run:
+//   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
+
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
+const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+const source = join(BOT_DIR, 'POSTS.json');
+const target = join(OUTPUT_DIR, 'POSTS.json');
+
+mkdirSync(OUTPUT_DIR, { recursive: true });
+
+let payload: Buffer;
+try {
+  payload = readFileSync(source);
+} catch (err) {
+  console.error(`POSTS.json could not be read from ${source}: ${(err as Error).message}`);
+  process.exit(1);
+}
+
+// The list must parse as {"posts": [...]} with 1 to 4 X post addresses.
+// Refuse to write anything else, so a bad file fails loudly here instead of
+// silently handing the gate an empty or malformed list.
+let parsed: unknown;
+try {
+  parsed = JSON.parse(payload.toString('utf8'));
+} catch (err) {
+  console.error(`POSTS.json is not valid JSON: ${(err as Error).message}`);
+  process.exit(1);
+}
+
+const posts = (parsed as { posts?: unknown } | null)?.posts;
+if (
+  typeof parsed !== 'object' ||
+  parsed === null ||
+  !Array.isArray(posts) ||
+  posts.length < 1 ||
+  posts.length > 4 ||
+  posts.some((p) => typeof p !== 'string' || !/^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\/[^/]+\/status\/\d+$/.test(p))
+) {
+  console.error('POSTS.json must hold {"posts": [...]} with 1 to 4 X post addresses');
+  process.exit(1);
+}
+
+writeFileSync(target, payload);
