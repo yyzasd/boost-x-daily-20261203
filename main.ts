@@ -14,7 +14,7 @@
 // Local run:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const BOT_DIR = process.env.MAKEFUN_BOT_DIR ?? '/bot';
@@ -76,3 +76,16 @@ if (new Set(handles).size !== 1) {
 }
 
 writeFileSync(target, payload);
+
+// Read the output back and compare it byte for byte with the source:
+// a short or corrupted write must fail loudly here instead of handing
+// the gate a file that differs from the repository's POSTS.json.
+const written = readFileSync(target);
+if (!written.equals(payload)) {
+  console.error('POSTS.json written to output does not match the source bytes');
+  process.exit(1);
+}
+
+// Pin the output file's permissions so the gate reads it the same way
+// on every run, regardless of the caller's umask.
+chmodSync(target, 0o644);
