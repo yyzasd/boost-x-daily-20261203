@@ -7,7 +7,9 @@
 // is scored. All it has to do is copy POSTS.json from the repository root to
 // /output/POSTS.json and exit 0, writing the same bytes on every run. The list
 // it copies names four posts (the most this entry hands in); the address
-// shape is checked here so a typo fails loudly instead of reaching the gate.
+// shape is checked here so a typo fails loudly instead of reaching the gate,
+// and so are repeats (the house counts a post named twice as one) and mixed
+// accounts (the gate refuses any post not by the first post's account).
 //
 // Local run:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
@@ -52,6 +54,24 @@ if (
   posts.some((p) => typeof p !== 'string' || !/^https:\/\/(www\.|mobile\.)?(x|twitter)\.com\/[^/]+\/status\/\d+$/.test(p))
 ) {
   console.error('POSTS.json must hold {"posts": [...]} with 1 to 4 X post addresses');
+  process.exit(1);
+}
+
+// The house reads a post named twice, in any spelling of its address, as
+// one post, so a list that repeats an address hands in fewer posts than it
+// claims. Refuse a repeat here instead of silently entering a shorter list.
+const statusIds = posts.map((p) => (p as string).match(/\/status\/(\d+)$/)![1]);
+if (new Set(statusIds).size !== statusIds.length) {
+  console.error('POSTS.json names the same post more than once');
+  process.exit(1);
+}
+
+// The gate refuses any post not by the same X account as the first, so
+// every address in the list must carry the same handle (X handles are
+// case-insensitive, so compare them lowered).
+const handles = posts.map((p) => (p as string).match(/\.com\/([^/]+)\/status\//)![1].toLowerCase());
+if (new Set(handles).size !== 1) {
+  console.error('POSTS.json must name posts from a single X account');
   process.exit(1);
 }
 
